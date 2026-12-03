@@ -164,7 +164,7 @@ writeup: ""         # address of your writeup on your HuggingFace Space or on Lo
 artifacts: ["competition/results/result.json"]
 agents: [{name: "ChatGPT", model: "GPT-6.2"}]
 notes: "Measured on an RTX PRO 6000 host using 16 pinned CPUs; GPU was not used for computation. Candidate commit 8ae80b06030d951dd496c76671d25b87b175c714. P20 A/B passed; report regenerated from the original receipt."           # free form: anything else the judges should know
-limitations: "Raw-text preparation only. Native fast path requires compatible standard HF fast-tokenizer methods. Other backends retain scalar encoding; chat and VLM paths are unchanged. No claim of training-step acceleration or arbitrary tokenizer equivalence."     # free form: where it does not help, what it costs, what you did not test
+limitations: "Raw-text preparation only. Native fast path requires compatible standard HF fast-tokenizer methods. Other backends retain scalar encoding; chat and VLM paths are unchanged. Pinned standard-tokenizer scalar-equivalence audit passed; no claim of training-step acceleration, arbitrary tokenizer equivalence or end-to-end VLM compatibility."     # free form: where it does not help, what it costs, what you did not test
 # Name the exact model you worked on as `model` under `extra`, by its Hub ID: submissions are compared on the same
 # model and GPU type. If you measured with a reference row, also name it as `reference_row`.
 # Every value under `extra` is a quoted string.
