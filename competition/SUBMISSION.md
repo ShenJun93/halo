@@ -8,7 +8,7 @@
 - Reference row: qwen3-4b-data-processing-cpu16
 - Best-use tracks: none
 - Team lead: @ShenJun93
-- Branch: opt-hf-fused-native (planned public fork branch)
+- Branch of the public fork that holds the final code: opt-hf-fused-native (planned; not yet published)
 
 ## What changed and why
 
@@ -16,7 +16,7 @@ Raw-text preparation previously tokenized documents, then scanned the tokenized 
 
 ## Result
 
-3,710.7 to 5,140.9 input rows/s (+38.54%) on an NVIDIA RTX PRO 6000 host, with 16 pinned CPU workers, 100,000 pinned FineWeb-Edu sample-10BT rows, 3 cold measured launches per side and one discarded warm-up per side. The sole point, whole sample, passed inputs, batch digests, cold launches and whole launch checks. The GPU was not used for computation. Original official result: competition/results/result.json.
+3,710.7 to 5,140.9 input rows/s (+38.54%) on an NVIDIA RTX PRO 6000 host, with 16 pinned CPU workers, the whole pinned FineWeb-Edu sample-10BT, 3 cold measured launches per side and one discarded warm-up per side. The sole point, whole sample, passed inputs, batch digests, cold launches and whole launch checks. The GPU was not used for computation. Original official result: competition/results/result.json.
 
 ## How to reproduce
 
@@ -24,15 +24,15 @@ Raw-text preparation previously tokenized documents, then scanned the tokenized 
 python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
 ```
 
-Cold command runtime including model and data fetch: 66.898 seconds (1.12 minutes). Use the official Halo container and the same hardware and CPU pinning.
+Cold command runtime including model and data fetch: 1.12 minutes. Use the official Halo container and the same hardware and CPU pinning.
 
 ## What it builds on
 
-Halo, Hugging Face Transformers and Tokenizers (their upstream implementations; no new dependency or benchmark-kit modification).
+[Halo](https://github.com/whitecircle/halo), [Tokenizers](https://github.com/huggingface/tokenizers), and [Transformers](https://github.com/huggingface/transformers). No new dependency or benchmark-kit modification.
 
 ## Limits
 
-Raw-text preparation only; no training-step speedup claimed. Native path is gated to compatible standard fast tokenizers, with scalar fallback. Chat and VLM paths are unchanged. Broader tokenizer compatibility is not established.
+Raw-text preparation only; no training-step speedup claimed. Native path is gated to compatible standard fast tokenizers, with scalar fallback. Chat and VLM paths are unchanged. Scalar equivalence was additionally tested across several pinned standard tokenizer implementations; arbitrary tokenizer and end-to-end VLM compatibility are not established.
 
 ## Acknowledgment
 
