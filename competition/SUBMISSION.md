@@ -1,45 +1,39 @@
 # Submission
 
-<!-- One page at most. This file says in words what submission.yaml says in fields, so keep the two in step:
-update this file in the same commit as the manifest, and state no number here that the manifest does not hold. -->
-
 ## Track
 
-- Track: <!-- for example opt-gemma or ft-gpt-oss -->
-- Model: <!-- its Hub ID, for example openai/gpt-oss-20b: the same value as extra.model in submission.yaml -->
-- Category (optimization tracks): <!-- data-processing | tokenization | sft-step-time | async-rl | weight-sync | other -->
-- Reference row (optimization tracks): <!-- the row ID, the same value as extra.reference_row in submission.yaml -->
-- Best-use tracks: <!-- modal, baseten, nebius, openrouter, firecrawl, lovable, white-circle, or none -->
-- Team lead: <!-- @github-handle -->
-- Branch of the public fork that holds the final code: <!-- for example work -->
+- Track: opt-hf
+- Model: Qwen/Qwen3-4B-Instruct-2507
+- Category: data-processing
+- Reference row: qwen3-4b-data-processing-cpu16
+- Best-use tracks: none
+- Team lead: @ShenJun93
+- Branch: opt-hf-fused-native (planned public fork branch)
 
 ## What changed and why
 
-<!-- Three to six sentences: what you changed, where in Halo, and why it is better. -->
+Raw-text preparation previously tokenized documents, then scanned the tokenized dataset again to reject invalid rows. We fuse these operations into one batched map. For compatible standard Hugging Face fast tokenizers, the Rust backend encodes batches without unused offset calculation; custom tokenizers and other backends retain scalar encoding. EOS, document order, token IDs and packing are preserved.
 
 ## Result
 
-<!-- The headline number without and with your change, the unit, and the conditions that fix it: GPU type and
-count, model, sequence length, batch size, seed, repeats. Then one line per measured point, slowdowns included. -->
+3,710.7 to 5,140.9 input rows/s (+38.54%) on an NVIDIA RTX PRO 6000 host, with 16 pinned CPU workers, 100,000 pinned FineWeb-Edu sample-10BT rows, 3 cold measured launches per side and one discarded warm-up per side. The sole point, whole sample, passed inputs, batch digests, cold launches and whole launch checks. The GPU was not used for computation. Original official result: competition/results/result.json.
 
 ## How to reproduce
 
 ```bash
-# the one command from run.command in submission.yaml
+python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
 ```
 
-<!-- GPUs it needs, the GPU type you measured on, and how many minutes it takes. -->
+Cold command runtime including model and data fetch: 66.898 seconds (1.12 minutes). Use the official Halo container and the same hardware and CPU pinning.
 
 ## What it builds on
 
-<!-- Anyone else's published work you reused, with links, or "nothing". The same entries as builds_on. -->
+Halo, Hugging Face Transformers and Tokenizers (their upstream implementations; no new dependency or benchmark-kit modification).
 
 ## Limits
 
-<!-- Where it does not help, what it costs, what you did not test. -->
+Raw-text preparation only; no training-step speedup claimed. Native path is gated to compatible standard fast tokenizers, with scalar fallback. Chat and VLM paths are unchanged. Broader tokenizer compatibility is not established.
 
 ## Acknowledgment
 
-<!-- Filled once per participant, after reading the Competition Terms and the README of this branch. -->
-
-- Rules read and accepted by: <!-- @github-handle, YYYY-MM-DD -->
+Rules read and accepted by: pending participant acknowledgment.
