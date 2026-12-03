@@ -10,7 +10,7 @@ from datasets import Dataset, Features, List, Value
 from jinja2 import TemplateError
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError
-from transformers import AutoConfig, PreTrainedTokenizer
+from transformers import AutoConfig, PreTrainedTokenizer, PreTrainedTokenizerFast
 
 from halo.data.completion_spans import (
     PACKED_SPAN_POLICY,
@@ -103,6 +103,29 @@ def resolve_label_eos_token_ids(config: PreprocessingConfig, tokenizer: PreTrain
     return resolve_eos_token_ids(tokenizer, hf_config, generation_config)
 
 
+def _can_use_native_text_batch(tokenizer: PreTrainedTokenizer) -> bool:
+    """Only bypass HF's Python wrapper when its standard fast implementation is intact.
+
+    Custom tokenizers and backend proxies retain their original call path.
+    """
+    cls = type(tokenizer)
+    if not issubclass(cls, PreTrainedTokenizerFast):
+        return False
+    if not cls.__module__.startswith("transformers."):
+        return False
+    methods = (
+        "__call__", "_encode_plus", "_get_padding_truncation_strategies",
+        "set_truncation_and_padding", "_convert_encoding", "_switch_to_input_mode",
+        "backend_tokenizer",
+    )
+    if any(getattr(cls, name, None) is not getattr(PreTrainedTokenizerFast, name, None) for name in methods):
+        return False
+    if getattr(tokenizer, "_in_target_context_manager", False):
+        return False
+    backend = getattr(tokenizer, "backend_tokenizer", None)
+    return callable(getattr(backend, "encode_batch_fast", None))
+
+
 def _fused_raw_text_processor(
     tokenizer: PreTrainedTokenizer, config: PreprocessingConfig
 ) -> Callable:
@@ -118,13 +141,29 @@ def _fused_raw_text_processor(
     eos_id = tokenizer.eos_token_id
     add_eos = append_eos and eos_id is not None
     cap = max_length - int(add_eos)
+    native = getattr(config, "tokenizer_backend", "hf") == "hf" and _can_use_native_text_batch(tokenizer)
 
     def process_batch(batch: dict[str, Any]) -> dict[str, Any]:
         ids_out, masks_out = [], []
-        for text in batch.get(text_field, []):
-            if not isinstance(text, str) or not text:
-                continue
-            ids = tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"]
+        texts = [text for text in batch.get(text_field, []) if isinstance(text, str) and text]
+        if not texts:
+            return {"input_ids": [], "attention_mask": []}
+        if native:
+            # Match the standard HF _encode_plus settings, but do not compute unused offsets.
+            if hasattr(tokenizer, "_switch_to_input_mode"):
+                tokenizer._switch_to_input_mode()
+            backend = tokenizer.backend_tokenizer
+            if backend.padding is not None:
+                backend.no_padding()
+            if backend.truncation is not None:
+                backend.no_truncation()
+            backend.encode_special_tokens = tokenizer.split_special_tokens
+            encoded = (item.ids for item in backend.encode_batch_fast(texts, add_special_tokens=False))
+        else:
+            encoded = (tokenizer(text, add_special_tokens=False, truncation=False)["input_ids"] for text in texts)
+        for ids in encoded:
+            if native:
+                tokenizer._eventual_warn_about_too_long_sequence(ids, None, True)
             if truncate and len(ids) > cap:
                 ids = ids[:cap]
             if add_eos:

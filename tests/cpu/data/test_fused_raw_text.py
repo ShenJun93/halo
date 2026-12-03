@@ -10,7 +10,7 @@ from transformers import PreTrainedTokenizerFast
 
 from halo.data.pipeline.rejected_rows import is_valid_example
 from halo.data.pipeline.text_rows import build_text_row_processor
-from halo.data.preprocessed.tokenization import _fused_raw_text_processor
+from halo.data.preprocessed.tokenization import _can_use_native_text_batch, _fused_raw_text_processor
 
 
 @pytest.mark.parametrize("append_eos", [False, True])
@@ -33,3 +33,32 @@ def test_fusion(append_eos, pack_sequences, max_length, with_eos, workers):
         features=Features({"input_ids": List(Value("int32")), "attention_mask": List(Value("int8"))}),
     )
     assert list(actual) == expected
+
+
+@pytest.mark.parametrize("split_special_tokens", [False, True])
+def test_native_batch_matches_standard_hf(split_special_tokens):
+    raw = Tokenizer(WordLevel({"[UNK]": 0, "[EOS]": 1, "hello": 2}, unk_token="[UNK]"))
+    raw.pre_tokenizer = Whitespace()
+    tok = PreTrainedTokenizerFast(
+        tokenizer_object=raw, unk_token="[UNK]", eos_token="[EOS]",
+        split_special_tokens=split_special_tokens,
+    )
+    assert _can_use_native_text_batch(tok)
+    config = SimpleNamespace(max_length=8, text_field="text", append_eos=True, pack_sequences=False)
+    texts = ["hello", "[EOS] hello", "a\n??", " ", "", None, "hello " * 20]
+    scalar = build_text_row_processor(tok, 8)
+    expected = [row for text in texts if is_valid_example(row := scalar({"text": text}))]
+    # Pre-existing backend padding/truncation must be cleared as the HF call would.
+    tok.backend_tokenizer.enable_padding(length=16)
+    tok.backend_tokenizer.enable_truncation(max_length=2)
+    actual = _fused_raw_text_processor(tok, config)({"text": texts})
+    assert actual == {key: [row[key] for row in expected] for key in expected[0]}
+
+
+def test_custom_fast_tokenizer_uses_fallback():
+    class Custom(PreTrainedTokenizerFast):
+        pass
+
+    raw = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
+    tok = Custom(tokenizer_object=raw, unk_token="[UNK]")
+    assert not _can_use_native_text_batch(tok)
