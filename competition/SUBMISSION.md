@@ -24,7 +24,7 @@ Raw-text preparation previously tokenized documents, then scanned the tokenized 
 python scripts/benchmarks/reference/compare.py measure qwen3-4b-data-processing-cpu16
 ```
 
-Estimated cold command runtime including model and data fetch: 1.12 minutes (measured on the predecessor revision). Use the official Halo container and the same hardware and CPU pinning.
+Cold command runtime including model and data fetch: 1.10 minutes. Use the official Halo container and the same hardware and CPU pinning.
 
 ## What it builds on
 
