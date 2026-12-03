@@ -62,3 +62,30 @@ def test_custom_fast_tokenizer_uses_fallback():
     raw = Tokenizer(WordLevel({"[UNK]": 0}, unk_token="[UNK]"))
     tok = Custom(tokenizer_object=raw, unk_token="[UNK]")
     assert not _can_use_native_text_batch(tok)
+
+
+def test_instance_encode_override_preserves_scalar_behavior():
+    raw = Tokenizer(WordLevel({"[UNK]": 0, "[EOS]": 1, "hello": 2, "world": 3}, unk_token="[UNK]"))
+    raw.pre_tokenizer = Whitespace()
+    tok = PreTrainedTokenizerFast(tokenizer_object=raw, unk_token="[UNK]", eos_token="[EOS]")
+    assert _can_use_native_text_batch(tok)
+    original = tok._encode_plus
+
+    def altered(*args, **kwargs):
+        result = original(*args, **kwargs)
+        ids = result["input_ids"]
+        if ids and isinstance(ids[0], list):
+            result["input_ids"] = [[3] + row for row in ids]
+        else:
+            result["input_ids"] = [3] + ids
+        return result
+
+    tok._encode_plus = altered
+    assert not _can_use_native_text_batch(tok)
+    config = SimpleNamespace(max_length=8, text_field="text", append_eos=True, pack_sequences=False)
+    texts = ["hello world", "hello", "world"]
+    scalar = build_text_row_processor(tok, 8)
+    expected = [scalar({"text": text}) for text in texts]
+    assert expected[0]["input_ids"] == [3, 2, 3, 1]
+    actual = _fused_raw_text_processor(tok, config)({"text": texts})
+    assert actual == {key: [row[key] for row in expected] for key in expected[0]}
