@@ -120,6 +120,9 @@ def _can_use_native_text_batch(tokenizer: PreTrainedTokenizer) -> bool:
     )
     if any(getattr(cls, name, None) is not getattr(PreTrainedTokenizerFast, name, None) for name in methods):
         return False
+    # A standard class can still have a customized method on this instance.
+    if any(name in vars(tokenizer) for name in methods):
+        return False
     if getattr(tokenizer, "_in_target_context_manager", False):
         return False
     backend = getattr(tokenizer, "backend_tokenizer", None)
