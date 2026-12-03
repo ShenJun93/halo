@@ -8,7 +8,7 @@
 - Reference row: qwen3-4b-data-processing-cpu16
 - Best-use tracks: none
 - Team lead: @ShenJun93
-- Branch of the public fork that holds the final code: opt-hf-fused-native (planned; not yet published)
+- Branch of the public fork that holds the final code: opt-hf-fused-native
 
 ## What changed and why
 
@@ -16,7 +16,7 @@ Raw-text preparation previously tokenized documents, then scanned the tokenized 
 
 ## Result
 
-3,733.2 to 5,174.1 input rows/s (+38.60%) on an NVIDIA RTX PRO 6000 host, with 16 pinned CPU workers, the whole pinned FineWeb-Edu sample-10BT, 3 cold measured launches per side and one discarded warm-up per side. The sole point, whole sample, passed inputs, batch digests, cold launches and whole launch checks. The GPU was not used for computation. Original official result: competition/results/result.json.
+3,733.2 to 5,174.1 input rows/s (+38.60%) on an NVIDIA RTX PRO 6000 host, with 16 pinned CPU workers, the whole pinned reference sample drawn from FineWeb-Edu sample-10BT, 3 cold measured launches per side and one discarded warm-up per side. The sole point, whole sample, passed inputs, batch digests, cold launches and whole launch checks. The GPU was not used for computation. Original official result: competition/results/result.json.
 
 ## How to reproduce
 
@@ -36,4 +36,4 @@ Raw-text preparation only; no training-step speedup claimed. Native path is gate
 
 ## Acknowledgment
 
-Rules read and accepted by: pending participant acknowledgment.
+Rules read and accepted by: @ShenJun93.
